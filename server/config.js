@@ -7,6 +7,15 @@ const DATABASE_VARIABLES = [
 ];
 
 const LOOPBACK_DATABASE_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
+const RAILWAY_PRIVATE_HOST_PATTERN = /^[a-z0-9-]+\.railway\.internal$/i;
+
+function isRailwayPrivateDatabase(environment) {
+  return (
+    typeof environment.RAILWAY_ENVIRONMENT_ID === "string" &&
+    environment.RAILWAY_ENVIRONMENT_ID.length > 0 &&
+    RAILWAY_PRIVATE_HOST_PATTERN.test(environment.DB_HOST)
+  );
+}
 
 function parseBooleanSetting(name, value) {
   if (value === undefined || value === "" || value === "false") {
@@ -49,19 +58,25 @@ export function getDatabaseSettings(environment = process.env) {
     "DB_ALLOW_PUBLIC_KEY_RETRIEVAL",
     environment.DB_ALLOW_PUBLIC_KEY_RETRIEVAL,
   );
+  const railwayPrivateDatabase = isRailwayPrivateDatabase(environment);
 
   if (
     allowPublicKeyRetrieval &&
-    !LOOPBACK_DATABASE_HOSTS.has(environment.DB_HOST)
+    !LOOPBACK_DATABASE_HOSTS.has(environment.DB_HOST) &&
+    !railwayPrivateDatabase
   ) {
     throw new Error(
-      "DB_ALLOW_PUBLIC_KEY_RETRIEVAL may only be enabled for a loopback database host.",
+      "DB_ALLOW_PUBLIC_KEY_RETRIEVAL may only be enabled for a loopback host or an identified Railway private database.",
     );
   }
 
-  if (allowPublicKeyRetrieval && environment.NODE_ENV === "production") {
+  if (
+    allowPublicKeyRetrieval &&
+    environment.NODE_ENV === "production" &&
+    !railwayPrivateDatabase
+  ) {
     throw new Error(
-      "DB_ALLOW_PUBLIC_KEY_RETRIEVAL must not be enabled in production.",
+      "DB_ALLOW_PUBLIC_KEY_RETRIEVAL in production requires an identified Railway private database.",
     );
   }
 

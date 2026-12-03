@@ -34,11 +34,11 @@ test("public-key retrieval is rejected for a remote host", () => {
         DB_HOST: "database.example.com",
         DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true",
       }),
-    /only be enabled for a loopback database host/,
+    /only be enabled for a loopback host or an identified Railway private database/,
   );
 });
 
-test("public-key retrieval is rejected in production", () => {
+test("public-key retrieval is rejected for loopback production", () => {
   assert.throws(
     () =>
       getDatabaseSettings({
@@ -46,7 +46,46 @@ test("public-key retrieval is rejected in production", () => {
         DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true",
         NODE_ENV: "production",
       }),
-    /must not be enabled in production/,
+    /in production requires an identified Railway private database/,
+  );
+});
+
+test("public-key retrieval requires Railway environment identity", () => {
+  assert.throws(
+    () =>
+      getDatabaseSettings({
+        ...baseEnvironment,
+        DB_HOST: "mysql.railway.internal",
+        DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true",
+        NODE_ENV: "production",
+      }),
+    /only be enabled for a loopback host or an identified Railway private database/,
+  );
+});
+
+test("public-key retrieval supports an identified Railway private database", () => {
+  const { config } = getDatabaseSettings({
+    ...baseEnvironment,
+    DB_HOST: "mysql.railway.internal",
+    DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true",
+    NODE_ENV: "production",
+    RAILWAY_ENVIRONMENT_ID: "railway-environment-id",
+  });
+
+  assert.equal(config.allowPublicKeyRetrieval, true);
+});
+
+test("Railway identity does not permit a public database host", () => {
+  assert.throws(
+    () =>
+      getDatabaseSettings({
+        ...baseEnvironment,
+        DB_HOST: "mysql.example.com",
+        DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true",
+        NODE_ENV: "production",
+        RAILWAY_ENVIRONMENT_ID: "railway-environment-id",
+      }),
+    /only be enabled for a loopback host or an identified Railway private database/,
   );
 });
 
