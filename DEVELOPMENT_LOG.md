@@ -372,6 +372,70 @@ The first production E2E attempt failed the skip-link focus assertion after the 
 
 **Phase 4 gate status:** complete and verified. The build is clean, no known high-severity functional defect or dependency vulnerability was found, documentation matches the commands that ran, and Phase 5 remains blocked pending explicit user approval.
 
+## 2026-12-03 - Phase 5: GitHub publication and Railway deployment
+
+### Approval and scope
+
+- The user explicitly approved Phase 5 and completed GitHub and Railway browser authorization locally.
+- Publish the verified source, deploy exactly one Express application service and one MySQL service, use private database networking and persistent storage, generate HTTPS, and prove live CRUD plus persistence across redeploy.
+- Keep all account passwords, database passwords, access tokens, and environment values out of chat, Git, application logs, and command arguments.
+
+### Provider verification and deployment decisions
+
+1. Reviewed current official Railway documentation before provisioning. Railway's current Node builder detects the root npm workspace, injects `PORT`, and supports explicit build/start commands and HTTP health checks. Its MySQL template is private by default and mounts a persistent volume at `/var/lib/mysql`.
+2. Kept the two-service architecture from the specification: one `notespace` application service and one `MySQL` service. The database has no public TCP proxy.
+3. Configured the application with private reference variables for host and port, a separate database name/user, `NODE_ENV=production`, and Railway-scoped MySQL 8 authentication behavior.
+4. Extended the public-key retrieval guard to allow production only when `DB_HOST` matches `*.railway.internal` and Railway injects an environment ID. Loopback production, a Railway-looking hostname outside Railway, and arbitrary public hosts remain rejected. Railway documents that its private service network is isolated and encrypted with WireGuard.
+5. Created `notespace_app` with `caching_sha2_password` and only `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on `notespace.*`. The running application does not receive administrator credentials.
+6. Applied explicit `npm run build`, `npm start`, `/api/health`, 120-second HTTP health-check, and on-failure restart settings through Railway's service API, then queried the non-secret service configuration to confirm them.
+
+### GitHub publication
+
+- Renamed the unborn default branch from `master` to `main`.
+- Added `.gitattributes` so source is normalized to LF while screenshots remain binary.
+- Reviewed all staged paths and assigned-secret patterns before the first commit; only `.env.example` was staged, while the real `.env`, dependencies, build output, and test output remained ignored.
+- Created root commit `7f6e0e4` (`Build Notespace full-stack CRUD application`).
+- Created the public repository `https://github.com/shawnng078-ops/notespace`, pushed `main`, and verified the remote tree contains no real environment file or ignored build/dependency path.
+- Added and pushed commit `6c1c13d` (`Support Railway private MySQL authentication`) after 15 client and 28 server/live-MySQL tests plus lint/build passed.
+
+### Database provisioning and credential handling
+
+- Railway provisioned MySQL 8 with a ready persistent volume mounted at `/var/lib/mysql`.
+- A broad diagnostic configuration command unexpectedly returned the template-generated administrator value in its tool output. That credential was treated as exposed and immediately replaced in both MySQL and Railway before deployment; the displayed value is no longer valid.
+- The replacement administrator password and dedicated application password were generated cryptographically in process memory. They were delivered to Railway through standard input and to MySQL through a private SSH tunnel; neither value was printed, committed, written into a command argument, or retained in the provisioning script.
+- Railway required an SSH key for its private tunnel. Generated a dedicated `notespace-railway` Ed25519 key under the local user `.ssh` directory and registered only the public key with Railway. The private key is outside the repository.
+- The provisioning connection verified the `notes` table and the restricted account's grants. The temporary helper remains under ignored `test-results` and contains no credential.
+
+### Live deployment and acceptance results
+
+| Check | Result |
+| --- | --- |
+| Railway build | Railpack used Node 24.22.3, installed the locked workspace, found zero npm vulnerabilities, and completed the 21-module Vite build. |
+| Railway resources | `notespace` application and `MySQL` database both report Online; MySQL has a persistent volume and private endpoint. |
+| Public domain | `https://notespace-production-c2d7ef41.up.railway.app` is active over HTTPS. |
+| Health/API | Live `/api/health` returned `{"status":"ok"}` and `/api/notes` returned an empty collection before testing. |
+| Live E2E | Passed blank validation, recoverable load/save/delete failures, CRUD, reload, search, cancel paths, frontend refresh, JSON API 404, focus, reduced motion, responsive overflow, and seven axe audits. |
+| Browser diagnostics | Zero unexpected console or page errors on the live domain. |
+| Live screenshots | Captured at 1440px and 360px, visually inspected, and copied into `docs/screenshots`. |
+| Redeploy persistence | Created a temporary note, redeployed the application to a new successful deployment, fetched the same note afterward, and then removed it. |
+| Final hosted data | `/api/notes` returned zero notes after cleanup. |
+| Final service configuration | API query confirmed build `npm run build`, start `npm start`, HTTP health path `/api/health`, timeout 120, and on-failure restart policy. |
+
+### Issues encountered and resolved
+
+- Railway's new `environment edit --service-config` command reported no changes while a non-secret service query still showed unset command/health fields. Used Railway's documented `serviceInstanceUpdate` API mutation and verified each saved field explicitly.
+- The first private tunnel attempt stopped before any database action because no SSH key existed. Registered the dedicated public key, then reran provisioning successfully.
+- The temporary PowerShell provisioning helper required three compatibility corrections for Windows PowerShell 5 (numeric literal, RNG API, and process arguments). Each failed before connecting or changing credentials. The successful run then rotated and provisioned atomically through the already-authenticated tunnel.
+- PowerShell's `Invoke-WebRequest` produced a local null-reference error while parsing the successful `204` DELETE response; a subsequent live list confirmed the deletion completed and the database was empty.
+
+### Candidate control and AI assistance
+
+- Candidate control: approved Phase 5, authorized GitHub and Railway in the local browser, retained ownership of both accounts, and never shared credentials in chat.
+- AI assistance: verified current provider behavior, installed official CLIs with approval, created/pushed the repository, provisioned least-privilege infrastructure, deployed, exercised the live application, corrected provider configuration, and recorded measured results.
+- The public README now includes the real GitHub URL, live HTTPS URL, live screenshots, deployment architecture, and final measured test results.
+
+**Phase 5 gate status:** complete and verified. An independent reviewer can open the HTTPS URL and create, edit, search, and delete notes; application redeployment preserves MySQL data.
+
 
 
 
