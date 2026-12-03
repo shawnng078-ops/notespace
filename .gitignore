@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build and test output
+client/dist/
+coverage/
+test-results/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Database exports
+*.sql.gz
+*.dump
+*.bak
+
+# Logs and local tooling
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+
